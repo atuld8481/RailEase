@@ -1,77 +1,146 @@
-# Train Ticket Booking System — Web Application
+# RailEase – Train Ticket Booking & Live Train Status System
 
-A learning/portfolio project built with Python, Flask and SQLite. It includes
-account registration/login, train search, seat booking, PNR generation,
-cancellation, and a personal booking dashboard.
+**A Flask-based train ticket booking and railway information demo web application.**
+
+[![Live Demo](https://img.shields.io/badge/Live-Demo-success)](https://railease-86cf.onrender.com/)
+[![Python](https://img.shields.io/badge/Python-3-blue)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-Web%20Framework-black)](https://flask.palletsprojects.com/)
+[![SQLite](https://img.shields.io/badge/Database-SQLite-lightgrey)](https://www.sqlite.org/)
+
+## Live Application
+
+**Website:** https://railease-86cf.onrender.com/
+
+**GitHub Repository:** https://github.com/atuld8481/RailEase
+
+## About the Project
+
+RailEase is a train ticket booking and railway information demo application developed using Python, Flask, SQLite, HTML, CSS, and JavaScript.
+
+It provides a simple interface for users to search trains, manage demo bookings, check PNR status, and view train running information.
 
 ## Features
 
-- Register and log in (passwords are stored as hashes)
-- Search trains by source and destination
-- View available seats and ticket fare
-- Book seats and receive a PNR
-- View bookings in a personal dashboard
-- Cancel a booking and release its seats
-- Use SQLite transactions and conditional updates to reduce double-booking risk
+- User registration and secure login with hashed passwords.
+- Train search by source and destination.
+- Train details, seat availability, and fare display.
+- Demo ticket booking with PNR generation.
+- Personal booking dashboard.
+- PNR status lookup using PNR number.
+- Ticket cancellation.
+- Live train running status using an external API.
+- Automatic live status refresh.
+- Tatkal booking countdown planner for AC and non-AC classes.
+- Responsive user interface for desktop and mobile devices.
 
-## Tech stack
+## Technology Stack
 
-- Python 3
-- Flask
-- SQLite
-- HTML, CSS, Bootstrap-style responsive layout (custom CSS)
+| Component | Technology |
+|---|---|
+| Backend | Python, Flask |
+| Database | SQLite |
+| Frontend | HTML, CSS, JavaScript |
+| API Integration | Requests |
+| Production Server | Gunicorn |
+| Hosting | Render |
+| Version Control | Git, GitHub |
 
-## Run locally
-
-```bash
-python -m venv .venv
-# Windows:
-.venv\\Scripts\\activate
-# macOS/Linux:
-source .venv/bin/activate
-
-pip install -r requirements.txt
-python app.py
-```
-
-Open http://127.0.0.1:5000 in your browser.
-
-The database and sample trains are created automatically on first run.
-
-## Project structure
+## Project Structure
 
 ```text
-Train-Ticket-Booking-System-Web/
+RailEase/
 ├── app.py
-├── database.py
 ├── booking.py
+├── database.py
 ├── requirements.txt
+├── Procfile
 ├── README.md
 ├── templates/
 │   ├── base.html
 │   ├── index.html
 │   ├── login.html
 │   ├── register.html
-│   └── dashboard.html
+│   ├── dashboard.html
+│   └── pnr_status.html
 └── static/
     └── style.css
 ```
-# RailEase
 
-A Train Ticket Booking and Live Train Status Demo Web Application.
+## Run Locally
 
-## Live Demo
-https://railease-86cf.onrender.com/
+### 1. Clone the repository
 
-## GitHub Repository
-https://github.com/atuld8481/RailEase
-## Notes before deployment
+```bash
+git clone https://github.com/atuld8481/RailEase.git
+cd RailEase
+```
 
-This is a demo, not a production railway booking service. Before deploying,
-change `app.secret_key`, disable Flask debug mode, add CSRF protection,
-rate limiting, email verification, secure cookie settings, tests, and
-production-grade database/booking infrastructure. No real railway inventory
-or payment gateway is connected.
+### 2. Create a virtual environment
 
-If this is based on a team/course project, credit collaborators and describe
-your own contribution accurately.
+```bash
+python -m venv .venv
+```
+
+Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+macOS/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure the secret key
+
+Set a secure environment variable named `SECRET_KEY` before running the application.
+
+### 5. Start the application
+
+```bash
+python app.py
+```
+
+Open your browser:
+
+http://127.0.0.1:5000
+
+The SQLite database and sample train records are initialized automatically when the application starts.
+
+## Deployment
+
+RailEase is deployed on Render using Gunicorn.
+
+- Build command: `pip install -r requirements.txt`
+- Start command: `gunicorn app:app`
+- Production secret: Configured through the Render environment variables.
+
+## Important Disclaimer
+
+RailEase is an educational and portfolio demonstration project.
+
+- It does not provide actual IRCTC ticket reservations.
+- Bookings and generated PNR numbers are demo records.
+- No real railway inventory or payment gateway is connected.
+- Live train information depends on the availability and accuracy of the external API.
+- Tatkal countdown is an informational planner, not a guarantee of ticket availability.
+
+## Future Improvements
+
+- Persistent production database.
+- Improved authentication and CSRF protection.
+- Automated testing and error monitoring.
+- Enhanced real-time train information.
+- Improved booking and notification workflows.
+
+---
+
+**Developed as a learning and portfolio project using Python, Flask, SQLite, HTML, CSS, and JavaScript.**
