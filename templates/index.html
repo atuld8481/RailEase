@@ -1,0 +1,1267 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.search-form {
+    grid-template-columns: 1fr 30px 1fr 1fr auto;
+    align-items: end;
+}
+.search-form label { position: relative; }
+.search-form input { width: 100%; box-sizing: border-box; }
+.suggestions {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    box-shadow: 0 5px 15px rgba(0,0,0,.12);
+}
+.suggestion-item {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid #eee;
+    background: white;
+    cursor: pointer;
+    color: #222;
+}
+.suggestion-item:hover { background: #f2f6ff; }
+.train-list { display: grid; gap: 16px; }
+.train-card {
+    display: grid;
+    grid-template-columns: 48px minmax(180px,1fr) auto minmax(180px,230px);
+    gap: 16px;
+    align-items: center;
+}
+.train-icon { font-size: 30px; }
+.train-main { min-width: 0; }
+.route { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.route-line { color: #999; }
+.train-meta { margin-top: 7px; }
+.fare { display: flex; flex-direction: column; }
+.fare strong { font-size: 20px; }
+.book-fields { display: flex; gap: 8px; margin: 8px 0; }
+.book-fields input { min-width: 0; width: 50%; }
+.quick-book input { width: 100%; box-sizing: border-box; }
+.search-message { margin: 12px 0; }
+@media(max-width:850px) {
+    .search-form { grid-template-columns: 1fr; }
+    .swap { display: none; }
+    .train-card { grid-template-columns: 38px 1fr; }
+    .fare, .book-area { grid-column: 2; }
+}
+
+/* RailEase Live Train Status */
+.live-status-panel {
+    margin: 30px 0;
+    padding: 26px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #10243a, #1c4663);
+    color: white;
+}
+.live-status-panel h2 { color: white; margin: 8px 0; }
+.live-status-panel p { color: #d7e5ef; }
+.live-status-form {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr auto;
+    gap: 12px;
+    align-items: end;
+    margin-top: 20px;
+}
+.live-status-form label { color: white; }
+.live-status-form input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border-radius: 9px;
+    border: 1px solid #d5dce5;
+    background: white;
+    color: #172333;
+}
+.live-status-result {
+    margin-top: 20px;
+    padding: 18px;
+    background: white;
+    color: #172333;
+    border-radius: 14px;
+}
+.live-status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+}
+.live-status-item {
+    padding: 13px;
+    background: #f2f6fa;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+.live-status-item small {
+    display: block;
+    color: #64748b;
+    margin-bottom: 5px;
+}
+.live-status-item strong { color: #172333; }
+.live-status-note { font-size: 12px; color: #64748b !important; }
+.live-status-error { color: #b42318 !important; }
+.live-status-actions { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+.live-status-actions button {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 9px 14px;
+    cursor: pointer;
+    background: #f8fafc;
+}
+.live-status-json {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow: auto;
+    font-size: 12px;
+    background: #f8fafc;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+/* Live running dashboard presentation */
+.live-status-panel { box-shadow: 0 18px 45px rgba(10, 28, 48, .18); }
+.live-status-panel .section-kicker { letter-spacing: .16em; font-weight: 800; }
+.live-status-panel > p { max-width: 650px; }
+.live-status-result { padding: 0; overflow: hidden; border: 1px solid #e3eaf1; box-shadow: 0 10px 28px rgba(15, 35, 55, .08); }
+.live-status-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:20px 22px; background:#f7fafc; border-bottom:1px solid #e7edf3; }
+.live-status-trainname { margin:0; font-size:clamp(20px, 3vw, 27px); color:#14283d; }
+.live-status-subtitle { margin:5px 0 0; color:#64748b; font-size:13px; }
+.live-status-livepill { display:inline-flex; align-items:center; gap:7px; border-radius:999px; padding:7px 11px; background:#e8f8ef; color:#137342; font-size:12px; font-weight:800; white-space:nowrap; }
+.live-status-dot { width:8px; height:8px; border-radius:50%; background:#16a34a; box-shadow:0 0 0 4px rgba(22,163,74,.12); }
+.live-status-route { display:grid; grid-template-columns:minmax(0,1fr)  minmax(90px,1.2fr) minmax(0,1fr); align-items:center; gap:12px; padding:25px 22px 20px; background:white; }
+.live-status-endpoint { min-width:0; }
+.live-status-endpoint:last-child { text-align:right; }
+.live-status-code { display:block; font-size:clamp(25px,4vw,34px); line-height:1.1; font-weight:850; color:#14283d; letter-spacing:.02em; }
+.live-status-caption { display:block; margin-top:6px; color:#718096; font-size:12px; }
+.live-status-route-track { position:relative; height:3px; border-radius:10px; background:#dbe5ee; }
+.live-status-route-track:before { content:""; position:absolute; left:0; top:0; height:3px; width:55%; background:#16865b; border-radius:10px; }
+.live-status-trainmarker { position:absolute; left:55%; top:50%; transform:translate(-50%,-50%); width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:#e7f5ee; border:2px solid white; box-shadow:0 0 0 1px #a9d8bf; font-size:16px; }
+.live-status-routehint { display:block; text-align:center; color:#64748b; font-size:11px; margin-top:12px; }
+.live-status-highlights { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 22px 20px; }
+.live-status-highlight { border:1px solid #e6edf3; border-radius:12px; padding:13px 14px; background:#fbfdff; min-width:0; }
+.live-status-highlight small { display:block; color:#718096; font-size:11px; margin-bottom:6px; }
+.live-status-highlight strong { color:#14283d; font-size:15px; overflow-wrap:anywhere; }
+.live-status-section-title { margin:0 22px 12px; color:#243b53; font-size:15px; }
+.live-status-timeline { display:flex; gap:0; overflow-x:auto; padding:0 22px 20px; }
+.live-status-stop { position:relative; flex:0 0 125px; padding:14px 10px 10px 0; border-top:3px solid #dbe5ee; }
+.live-status-stop:before { content:""; position:absolute; top:-7px; left:0; width:11px; height:11px; border-radius:50%; background:#cbd5e1; border:2px solid white; box-shadow:0 0 0 1px #cbd5e1; }
+.live-status-stop.is-past { border-top-color:#16865b; }
+.live-status-stop.is-past:before { background:#16865b; box-shadow:0 0 0 1px #16865b; }
+.live-status-stop.is-current { border-top-color:#16865b; }
+.live-status-stop.is-current:before { width:14px; height:14px; top:-8px; background:#16865b; box-shadow:0 0 0 4px #dff4e8; }
+.live-status-stop strong { display:block; color:#26394d; font-size:14px; }
+.live-status-stop span { display:block; color:#718096; font-size:11px; margin-top:5px; }
+.live-status-stop em { display:inline-block; margin-top:7px; color:#16865b; font-size:10px; font-style:normal; font-weight:800; }
+.live-status-grid { padding:0 22px 18px; margin:0; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.live-status-item { border:1px solid #e8eef4; background:#fbfdff; }
+.live-status-item small { font-size:11px; }
+.live-status-note { margin:0; padding:14px 22px 18px; background:#f8fafc; border-top:1px solid #e8eef4; line-height:1.5; }
+.live-status-json { margin:12px 22px 20px; }
+.live-status-result details { padding:0 22px 18px; }
+.live-status-result details summary { color:#285b83; font-weight:700; cursor:pointer; }
+@media(max-width:700px) {
+    .live-status-route { grid-template-columns:1fr 70px 1fr; padding:20px 16px 16px; gap:8px; }
+    .live-status-highlights { grid-template-columns:1fr; padding:0 16px 16px; }
+    .live-status-grid { grid-template-columns:1fr; padding:0 16px 16px; }
+    .live-status-topbar { padding:17px 16px; }
+    .live-status-section-title { margin-left:16px; margin-right:16px; }
+    .live-status-timeline { padding-left:16px; padding-right:16px; }
+    .live-status-note { padding:13px 16px; }
+    .live-status-result details { padding-left:16px; padding-right:16px; }
+    .live-status-json { margin-left:0; margin-right:0; }
+}
+
+@media(max-width:700px) {
+    .live-status-form { grid-template-columns: 1fr; }
+    .live-status-grid { grid-template-columns: 1fr; }
+    .live-status-panel { padding: 18px; }
+}
+
+
+/* Detailed station schedule */
+.live-status-nextstop { margin:0 22px 18px; padding:12px 14px; border:1px solid #cfe7d9; border-radius:11px; background:#f0faf4; color:#17633e; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.live-status-nextstop small { display:block; color:#56816a; font-size:11px; margin-bottom:4px; }
+.live-status-schedule-wrap { margin:0 22px 20px; overflow-x:auto; border:1px solid #e5ecf2; border-radius:12px; }
+.live-status-schedule { width:100%; border-collapse:collapse; min-width:620px; font-size:13px; }
+.live-status-schedule th { text-align:left; padding:11px 12px; background:#f3f7fa; color:#526579; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
+.live-status-schedule td { padding:11px 12px; border-top:1px solid #edf1f5; color:#34495e; }
+.live-status-schedule tr.is-current-row { background:#effaf3; font-weight:700; }
+.live-status-schedule tr.is-past-row td:first-child:before { content:'✓ '; color:#16865b; font-weight:800; }
+.live-status-schedule-status { color:#16865b !important; font-weight:700; }
+.live-status-schedule-status.upcoming { color:#64748b !important; font-weight:500; }
+@media(max-width:700px) {
+ .live-status-nextstop { margin-left:16px; margin-right:16px; }
+ .live-status-schedule-wrap { margin-left:16px; margin-right:16px; }
+}
+
+
+/* RAILEASE TATKAL MODULE */
+.tatkal-panel {
+    margin: 28px 0;
+    padding: 30px;
+    border-radius: 22px;
+    color: #fff;
+    background: linear-gradient(125deg, #101d36, #173b64 65%, #125b70);
+    box-shadow: 0 16px 40px rgba(15, 35, 65, .16);
+    overflow: hidden;
+}
+.tatkal-top {
+    display:flex; justify-content:space-between;
+    align-items:center; gap:15px; flex-wrap:wrap;
+}
+.tatkal-tag {
+    color:#8ed8ff; font-size:11px; font-weight:800;
+    letter-spacing:2px;
+}
+.tatkal-panel h2 {
+    color:#fff; font-size:clamp(25px,4vw,34px);
+    margin:9px 0;
+}
+.tatkal-panel p { color:#cbd9e9; margin:0; }
+.tatkal-pill {
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.2);
+    padding:8px 13px; border-radius:30px;
+    font-size:12px; font-weight:700;
+}
+.tatkal-grid {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:15px; margin-top:24px;
+}
+.tatkal-field label {
+    display:block; color:#dceafa;
+    font-size:12px; font-weight:700; margin-bottom:8px;
+}
+.tatkal-field input, .tatkal-field select {
+    width:100%; min-height:47px; padding:11px 13px;
+    border:1px solid #d6e0eb; border-radius:10px;
+    background:#fff; color:#172b45; font-size:14px;
+}
+.tatkal-countdown {
+    margin-top:20px; padding:20px;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:15px; background:rgba(4,16,35,.28);
+}
+.tatkal-countdown small {
+    display:block; color:#b8d4ed;
+    font-size:11px; letter-spacing:1.3px;
+    font-weight:800; text-transform:uppercase;
+}
+.tatkal-clock {
+    margin:9px 0; color:#fff;
+    font-size:clamp(30px,6vw,43px);
+    font-weight:800; letter-spacing:3px;
+    font-variant-numeric:tabular-nums;
+}
+.tatkal-status {
+    color:#dceafa; font-size:13px; line-height:1.6;
+}
+.tatkal-actions {
+    display:flex; gap:12px; flex-wrap:wrap; margin-top:19px;
+}
+.tatkal-actions button {
+    border:0; cursor:pointer; border-radius:10px;
+    padding:13px 19px; font-weight:800; font-size:13px;
+}
+.tatkal-primary { background:#fff; color:#14385e; }
+.tatkal-secondary {
+    color:#fff; background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.25) !important;
+}
+.tatkal-note {
+    margin-top:15px !important; font-size:11px;
+    line-height:1.6; color:#b9cce0 !important;
+}
+@media(max-width:600px) {
+    .tatkal-panel { padding:21px 17px; border-radius:17px; }
+    .tatkal-grid { grid-template-columns:1fr; gap:13px; }
+    .tatkal-clock { letter-spacing:1px; }
+    .tatkal-actions button { width:100%; }
+}
+
+</style>
+
+<section class="live-status-panel" id="liveStatusSection">
+    <div class="section-kicker" style="color:#93c5fd;">RAILEASE LIVE</div>
+    <h2>Where is your train?</h2>
+    <p>Track your train's running status, last reported location and delay.</p>
+
+    <form class="live-status-form" id="liveStatusForm">
+        <label>
+            Train number
+            <input id="liveTrainNumber" type="text"
+                   inputmode="numeric" maxlength="5"
+                   placeholder="e.g. 12555" required>
+        </label>
+        <label>
+            Journey start date
+            <input id="liveJourneyDate" type="date" required>
+        </label>
+        <button class="button primary" id="liveTrackButton" type="submit">
+            Track my train
+        </button>
+    </form>
+
+    <div id="liveStatusMessage" role="status" style="margin-top:14px;"></div>
+    <div id="liveStatusResult"></div>
+</section>
+
+<section class="hero">
+  <div class="hero-copy">
+    <span class="eyebrow">A simpler way to travel</span>
+    <h1>Your journey<br><em>starts here.</em></h1>
+    <p>Search routes, check seat availability and book your next trip in a few simple steps.</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="sun"></div>
+    <div class="track"></div>
+    <div class="train-emoji">🚆</div>
+  </div>
+</section>
+
+
+<!-- RAILEASE_TATKAL_MODULE_V2 -->
+<section class="tatkal-panel" id="raileaseTatkal">
+    <div class="tatkal-top">
+        <div>
+            <div class="tatkal-tag">RAILEASE SMART BOOKING</div>
+            <h2>Get ready for Tatkal.</h2>
+            <p>Prepare your journey before the booking window opens.</p>
+        </div>
+        <span class="tatkal-pill">TATKAL PLANNER</span>
+    </div>
+
+    <div class="tatkal-grid">
+        <div class="tatkal-field">
+            <label for="tatkalJourneyDate">Journey date</label>
+            <input type="date" id="tatkalJourneyDate">
+        </div>
+        <div class="tatkal-field">
+            <label for="tatkalClass">Travel class</label>
+            <select id="tatkalClass">
+                <option value="ac">AC – 10:00 AM opening</option>
+                <option value="nonac">Non-AC – 11:00 AM opening</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="tatkal-countdown" aria-live="polite">
+        <small id="tatkalCountdownLabel">TATKAL BOOKING OPENS IN</small>
+        <div class="tatkal-clock" id="tatkalCountdown">--:--:--</div>
+        <div class="tatkal-status" id="tatkalStatus">
+            Select your journey date and travel class.
+        </div>
+    </div>
+
+    <div class="tatkal-actions">
+        <button type="button" class="tatkal-primary" id="tatkalUseDate">
+            Use date in train search →
+        </button>
+        <button type="button" class="tatkal-secondary" id="tatkalReset">
+            Reset planner
+        </button>
+    </div>
+
+    <p class="tatkal-note">
+        Countdown follows the standard Tatkal schedule: AC at 10:00 AM
+        and non-AC at 11:00 AM, one day before the journey date.
+        Actual availability, eligibility and booking depend on the
+        train, class and official railway system. This planner does
+        not reserve seats or guarantee a ticket.
+    </p>
+</section>
+
+<section class="search-panel">
+  <div class="section-kicker">PLAN YOUR TRIP</div>
+
+  <form class="search-form" id="trainSearchForm">
+    <label>
+      From
+      <input id="sourceInput" type="text" placeholder="e.g. Lucknow"
+             autocomplete="off" required>
+      <input id="sourceCode" type="hidden">
+      <div class="suggestions" id="sourceSuggestions"></div>
+    </label>
+
+    <div class="swap">→</div>
+
+    <label>
+      To
+      <input id="destinationInput" type="text" placeholder="e.g. New Delhi"
+             autocomplete="off" required>
+      <input id="destinationCode" type="hidden">
+      <div class="suggestions" id="destinationSuggestions"></div>
+    </label>
+
+    <label>
+      Journey date
+      <input id="journeyDate" type="date" required>
+    </label>
+
+    <button class="button primary" id="searchButton" type="submit">
+      Search trains
+    </button>
+  </form>
+</section>
+
+<section class="results-section">
+  <div class="section-heading">
+    <div>
+      <div class="section-kicker" id="resultsKicker">POPULAR ROUTES</div>
+      <h2 id="resultsHeading">Explore trains</h2>
+    </div>
+    <span class="muted" id="trainCount">0 trains</span>
+  </div>
+
+  <p class="search-message" id="searchMessage" role="status"></p>
+  <div class="train-list" id="trainResults"></div>
+</section>
+
+
+
+
+<script>
+(() => {
+    const sourceInput = document.getElementById("sourceInput");
+    const destinationInput = document.getElementById("destinationInput");
+    const sourceCode = document.getElementById("sourceCode");
+    const destinationCode = document.getElementById("destinationCode");
+    const sourceSuggestions = document.getElementById("sourceSuggestions");
+    const destinationSuggestions = document.getElementById("destinationSuggestions");
+    const dateInput = document.getElementById("journeyDate");
+    const form = document.getElementById("trainSearchForm");
+    const results = document.getElementById("trainResults");
+    const message = document.getElementById("searchMessage");
+    const count = document.getElementById("trainCount");
+    const searchButton = document.getElementById("searchButton");
+
+
+    // RailEase live train status - direct client-side API call
+    const liveForm = document.getElementById("liveStatusForm");
+    const liveTrainNumber = document.getElementById("liveTrainNumber");
+    const liveJourneyDate = document.getElementById("liveJourneyDate");
+    const liveMessage = document.getElementById("liveStatusMessage");
+    const liveResult = document.getElementById("liveStatusResult");
+    const liveTrackButton = document.getElementById("liveTrackButton");
+
+    const liveToday = new Date();
+    const liveTodayString = [
+        liveToday.getFullYear(),
+        String(liveToday.getMonth() + 1).padStart(2, "0"),
+        String(liveToday.getDate()).padStart(2, "0")
+    ].join("-");
+
+    liveJourneyDate.max = liveTodayString;
+    liveJourneyDate.value = liveTodayString;
+
+    let liveRefreshTimer = null;
+    let liveRequestInProgress = false;
+
+    function findLiveValue(obj, keys, depth = 0) {
+        if (!obj || typeof obj !== "object" || depth > 5) return null;
+
+        for (const key of keys) {
+            if (Object.prototype.hasOwnProperty.call(obj, key)) {
+                const value = obj[key];
+                if (value !== null && value !== undefined &&
+                    typeof value !== "object" && String(value).trim() !== "") {
+                    return value;
+                }
+            }
+        }
+
+        for (const value of Object.values(obj)) {
+            if (value && typeof value === "object") {
+                const found = findLiveValue(value, keys, depth + 1);
+                if (found !== null) return found;
+            }
+        }
+        return null;
+    }
+
+    function addLiveInfo(container, label, value) {
+        if (value === null || value === undefined || value === "") return;
+
+        const item = document.createElement("div");
+        item.className = "live-status-item";
+
+        const small = document.createElement("small");
+        small.textContent = label;
+
+        const strong = document.createElement("strong");
+        strong.textContent = String(value);
+
+        item.append(small, strong);
+        container.appendChild(item);
+    }
+
+    function renderLiveStatus(data) {
+        liveResult.innerHTML = "";
+
+        const schedule = Array.isArray(data.days_schedule) ? data.days_schedule : [];
+        const currentCode = data.curStn || "";
+        const currentIndex = schedule.findIndex(stop => stop.station_code === currentCode);
+        const currentStop = currentIndex >= 0 ? schedule[currentIndex] : null;
+        const nextStop = currentIndex >= 0 ? schedule[currentIndex + 1] : null;
+        const nextStation = data.pitstop_next_to_curstn?.station_code || nextStop?.station_code || "Not available";
+        const destinationCode = data.destination_station || "";
+        const destinationStop = schedule.find(stop => stop.station_code === destinationCode);
+        const delay = currentStop?.delay_in_arrival;
+        const delayText = delay === 0 ? "On time" : (typeof delay === "number" ? `${delay} min` : "Not available");
+        const scheduledArrival = destinationStop
+            ? [destinationStop.sch_arrival_time, destinationStop.sch_arrival_date].filter(Boolean).join(" · ") || "Not available"
+            : "Not available";
+        const etaText = data.eta === false || data.eta === null || data.eta === undefined
+            ? "Not provided by API"
+            : (typeof data.eta === "object" ? JSON.stringify(data.eta) : String(data.eta));
+        const updatedAt = data.lastUpdateIsoDate || data.modified_at || "Not available";
+
+        const card = document.createElement("div");
+        card.className = "live-status-result";
+
+        const topbar = document.createElement("div");
+        topbar.className = "live-status-topbar";
+        const headingWrap = document.createElement("div");
+        const title = document.createElement("h3");
+        title.className = "live-status-trainname";
+        title.textContent = data.train_name || "Train running information";
+        const subtitle = document.createElement("p");
+        subtitle.className = "live-status-subtitle";
+        subtitle.textContent = `Train no. ${liveTrainNumber.value.trim()}  ·  Updated ${updatedAt}`;
+        headingWrap.append(title, subtitle);
+        const livePill = document.createElement("span");
+        livePill.className = "live-status-livepill";
+        const dot = document.createElement("span");
+        dot.className = "live-status-dot";
+        livePill.append(dot, document.createTextNode("STATUS RECEIVED"));
+        topbar.append(headingWrap, livePill);
+        card.appendChild(topbar);
+
+        const route = document.createElement("div");
+        route.className = "live-status-route";
+        const from = document.createElement("div");
+        from.className = "live-status-endpoint";
+        const fromCode = document.createElement("strong");
+        fromCode.className = "live-status-code";
+        fromCode.textContent = currentCode || "—";
+        const fromLabel = document.createElement("span");
+        fromLabel.className = "live-status-caption";
+        fromLabel.textContent = "Last reported station";
+        from.append(fromCode, fromLabel);
+        const track = document.createElement("div");
+        const trackLine = document.createElement("div");
+        trackLine.className = "live-status-route-track";
+        const marker = document.createElement("span");
+        marker.className = "live-status-trainmarker";
+        marker.textContent = "🚆";
+        trackLine.appendChild(marker);
+        const routeHint = document.createElement("span");
+        routeHint.className = "live-status-routehint";
+        routeHint.textContent = `Next: ${nextStation}`;
+        track.append(trackLine, routeHint);
+        const to = document.createElement("div");
+        to.className = "live-status-endpoint";
+        const toCode = document.createElement("strong");
+        toCode.className = "live-status-code";
+        toCode.textContent = destinationCode || "—";
+        const toLabel = document.createElement("span");
+        toLabel.className = "live-status-caption";
+        toLabel.textContent = "Destination";
+        to.append(toCode, toLabel);
+        route.append(from, track, to);
+        card.appendChild(route);
+
+        const highlights = document.createElement("div");
+        highlights.className = "live-status-highlights";
+        [
+            ["RUNNING STATUS", delayText],
+            ["DESTINATION SCHEDULE", scheduledArrival],
+            ["PLATFORM", currentStop?.platform || "Not available"]
+        ].forEach(([label, value]) => {
+            const box = document.createElement("div");
+            box.className = "live-status-highlight";
+            const small = document.createElement("small"); small.textContent = label;
+            const strong = document.createElement("strong"); strong.textContent = value;
+            box.append(small, strong); highlights.appendChild(box);
+        });
+        card.appendChild(highlights);
+
+        if (schedule.length) {
+            const timelineTitle = document.createElement("h4");
+            timelineTitle.className = "live-status-section-title";
+            timelineTitle.textContent = "Route station timeline";
+            card.appendChild(timelineTitle);
+            const timeline = document.createElement("div");
+            timeline.className = "live-status-timeline";
+            schedule.forEach((stop, index) => {
+                const item = document.createElement("div");
+                item.className = "live-status-stop";
+                if (currentIndex >= 0 && index < currentIndex) item.classList.add("is-past");
+                if (index === currentIndex) item.classList.add("is-current");
+                const code = document.createElement("strong");
+                code.textContent = stop.station_code || "—";
+                const time = document.createElement("span");
+                time.textContent = stop.sch_arrival_time || stop.sch_departure_time || "Schedule time unavailable";
+                item.append(code, time);
+                if (index === currentIndex) {
+                    const tag = document.createElement("em"); tag.textContent = "LAST REPORTED"; item.appendChild(tag);
+                }
+                timeline.appendChild(item);
+            });
+            card.appendChild(timeline);
+        }
+
+        // Next stop is shown separately because the provider may not include it in days_schedule.
+        const nextStopBox = document.createElement("div");
+        nextStopBox.className = "live-status-nextstop";
+        const nextStopLabel = document.createElement("div");
+        const nextStopSmall = document.createElement("small");
+        nextStopSmall.textContent = "UPCOMING NEXT STATION";
+        const nextStopStrong = document.createElement("strong");
+        nextStopStrong.textContent = nextStation;
+        nextStopLabel.append(nextStopSmall, nextStopStrong);
+        const nextStopNote = document.createElement("span");
+        nextStopNote.textContent = "Schedule time not supplied";
+        nextStopBox.append(nextStopLabel, nextStopNote);
+        card.appendChild(nextStopBox);
+
+        if (schedule.length) {
+            const scheduleTitle = document.createElement("h4");
+            scheduleTitle.className = "live-status-section-title";
+            scheduleTitle.textContent = "Detailed station schedule";
+            card.appendChild(scheduleTitle);
+
+            const tableWrap = document.createElement("div");
+            tableWrap.className = "live-status-schedule-wrap";
+            const table = document.createElement("table");
+            table.className = "live-status-schedule";
+            const thead = document.createElement("thead");
+            const headerRow = document.createElement("tr");
+            ["Station", "Scheduled arrival", "Scheduled departure", "Platform", "Delay", "Progress"].forEach(label => {
+                const th = document.createElement("th"); th.textContent = label; headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            const tbody = document.createElement("tbody");
+
+            schedule.forEach((stop, index) => {
+                const row = document.createElement("tr");
+                if (index < currentIndex) row.classList.add("is-past-row");
+                if (index === currentIndex) row.classList.add("is-current-row");
+                const progress = index < currentIndex ? "Passed" : (index === currentIndex ? "Last reported" : "Upcoming");
+                const values = [
+                    stop.station_code || "—",
+                    stop.sch_arrival_time || "—",
+                    stop.sch_departure_time || "—",
+                    stop.platform || "—",
+                    typeof stop.delay_in_arrival === "number" ? `${stop.delay_in_arrival} min` : "—",
+                    progress
+                ];
+                values.forEach((value, colIndex) => {
+                    const td = document.createElement("td");
+                    td.textContent = String(value);
+                    if (colIndex === 5) td.className = "live-status-schedule-status" + (progress === "Upcoming" ? " upcoming" : "");
+                    row.appendChild(td);
+                });
+                tbody.appendChild(row);
+            });
+            table.append(thead, tbody);
+            tableWrap.appendChild(table);
+            card.appendChild(tableWrap);
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "live-status-grid";
+        [
+            ["Train number", liveTrainNumber.value.trim()],
+            ["Live ETA", etaText],
+            ["Last updated", updatedAt]
+        ].forEach(([label, value]) => addLiveInfo(grid, label, value));
+        card.appendChild(grid);
+
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "View complete API response";
+        const pre = document.createElement("pre");
+        pre.className = "live-status-json";
+        pre.textContent = JSON.stringify(data, null, 2);
+        details.append(summary, pre);
+        card.appendChild(details);
+
+        const note = document.createElement("p");
+        note.className = "live-status-note";
+        note.textContent = "Station order and schedule are shown from the provider response. The marker indicates the last reported station, not the train's live GPS position. Live ETA is shown only when supplied by the API.";
+        card.appendChild(note);
+        liveResult.appendChild(card);
+    }
+
+    async function fetchLiveStatus() {
+        if (liveRequestInProgress) return;
+
+        const number = liveTrainNumber.value.trim();
+        const date = liveJourneyDate.value;
+
+        if (!/^\d{5}$/.test(number)) {
+            liveMessage.textContent = "Please enter a valid 5-digit train number.";
+            liveMessage.className = "live-status-error";
+            return;
+        }
+
+        if (!date || date > liveTodayString) {
+            liveMessage.textContent = "Please select a valid journey start date (today or earlier).";
+            liveMessage.className = "live-status-error";
+            return;
+        }
+
+        liveRequestInProgress = true;
+        liveTrackButton.disabled = true;
+        liveMessage.className = "";
+        liveMessage.textContent = "Fetching the latest available running status...";
+        liveResult.innerHTML = "";
+
+        try {
+            const response = await fetch(
+                "https://lokox.devh.in/api/v1/train/live/status",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        train_number: number,
+                        date: date,
+                        provider: "wimt"
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || data.error || `API request failed (${response.status})`
+                );
+            }
+
+            if (data.error || data.success === false) {
+                throw new Error(data.message || data.error || "Live status is unavailable.");
+            }
+
+            renderLiveStatus(data);
+            liveMessage.textContent =
+                "Status received. Automatic refresh is set to every 60 seconds.";
+            liveMessage.className = "";
+
+            if (liveRefreshTimer) clearInterval(liveRefreshTimer);
+            liveRefreshTimer = setInterval(fetchLiveStatus, 60000);
+
+        } catch (error) {
+            liveMessage.textContent =
+                "Unable to fetch live status: " + error.message;
+            liveMessage.className = "live-status-error";
+            liveResult.innerHTML = "";
+            if (liveRefreshTimer) {
+                clearInterval(liveRefreshTimer);
+                liveRefreshTimer = null;
+            }
+        } finally {
+            liveRequestInProgress = false;
+            liveTrackButton.disabled = false;
+        }
+    }
+
+    liveForm.addEventListener("submit", event => {
+        event.preventDefault();
+        if (liveRefreshTimer) {
+            clearInterval(liveRefreshTimer);
+            liveRefreshTimer = null;
+        }
+        fetchLiveStatus();
+    });
+
+    liveTrainNumber.addEventListener("input", () => {
+        if (liveRefreshTimer) {
+            clearInterval(liveRefreshTimer);
+            liveRefreshTimer = null;
+        }
+    });
+
+
+
+    const today = new Date();
+    const localToday = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+    ].join("-");
+
+    dateInput.min = localToday;
+    dateInput.value = localToday;
+
+    const loggedIn = {{ 'true' if session.get('user_id') else 'false' }};
+    const loginUrl = {{ url_for('login')|tojson }};
+
+    function closeSuggestions(box) {
+        box.innerHTML = "";
+        box.style.display = "none";
+    }
+
+    function setupAutocomplete(input, codeField, box) {
+        let timer = null;
+        let requestId = 0;
+
+        input.addEventListener("input", () => {
+            codeField.value = "";
+            const query = input.value.trim();
+            const currentRequest = ++requestId;
+
+            clearTimeout(timer);
+            closeSuggestions(box);
+
+            if (query.length < 2) return;
+
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch(
+                        `/api/stations?q=${encodeURIComponent(query)}`
+                    );
+                    if (!response.ok) throw new Error("Station search failed");
+
+                    const stations = await response.json();
+                    if (currentRequest !== requestId) return;
+
+                    box.innerHTML = "";
+
+                    if (!Array.isArray(stations) || stations.length === 0) {
+                        closeSuggestions(box);
+                        return;
+                    }
+
+                    stations.forEach(station => {
+                        const button = document.createElement("button");
+                        button.type = "button";
+                        button.className = "suggestion-item";
+
+                        const name = station.name || station.station_name || "";
+                        const code = station.code || station.station_code || "";
+
+                        button.textContent = `${name} (${code})`;
+
+                        button.addEventListener("click", () => {
+                            input.value = name;
+                            codeField.value = code;
+                            closeSuggestions(box);
+                        });
+
+                        box.appendChild(button);
+                    });
+
+                    box.style.display = "block";
+                } catch (error) {
+                    if (currentRequest === requestId) {
+                        closeSuggestions(box);
+                    }
+                }
+            }, 250);
+        });
+    }
+
+    setupAutocomplete(sourceInput, sourceCode, sourceSuggestions);
+    setupAutocomplete(destinationInput, destinationCode, destinationSuggestions);
+
+    document.addEventListener("click", event => {
+        if (!sourceInput.parentElement.contains(event.target)) {
+            closeSuggestions(sourceSuggestions);
+        }
+        if (!destinationInput.parentElement.contains(event.target)) {
+            closeSuggestions(destinationSuggestions);
+        }
+    });
+
+    function makeElement(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+    }
+
+    function showEmptyState(title, description) {
+        results.innerHTML = "";
+        const empty = makeElement("div", "empty-state");
+        empty.appendChild(makeElement("div", "", "🧭"));
+        empty.appendChild(makeElement("h3", "", title));
+        empty.appendChild(makeElement("p", "", description));
+        results.appendChild(empty);
+        count.textContent = "0 trains";
+    }
+
+    function renderTrain(train, routeFrom, routeTo, journeyDate) {
+        const card = makeElement("article", "train-card");
+        card.appendChild(makeElement("div", "train-icon", "🚆"));
+
+        const main = makeElement("div", "train-main");
+        const heading = makeElement("h3", "", train.name || "Train");
+        main.appendChild(heading);
+
+        if (train.number) {
+            main.appendChild(makeElement("div", "muted", `Train no. ${train.number}`));
+        }
+
+        const route = makeElement("div", "route");
+        route.appendChild(makeElement("strong", "", train.from_name || routeFrom));
+        route.appendChild(makeElement("span", "route-line", "────────"));
+        route.appendChild(makeElement("strong", "", train.to_name || routeTo));
+        main.appendChild(route);
+
+        const times = [train.departure, train.arrival].filter(Boolean).join(" → ");
+        if (times) main.appendChild(makeElement("div", "train-meta", times));
+
+        const details = [
+            train.duration,
+            train.distance_km ? `${train.distance_km} km` : ""
+        ].filter(Boolean).join(" · ");
+
+        if (details) main.appendChild(makeElement("div", "train-meta", details));
+        card.appendChild(main);
+
+        const fare = makeElement("div", "fare");
+        fare.appendChild(makeElement("span", "", "Demo fare"));
+        fare.appendChild(makeElement("strong", "", "₹500 / seat"));
+        card.appendChild(fare);
+
+        const bookArea = makeElement("div", "book-area");
+
+        if (loggedIn) {
+            const bookingForm = document.createElement("form");
+            bookingForm.method = "POST";
+            bookingForm.action = `/live-book/${encodeURIComponent(train.number)}`;
+            bookingForm.className = "quick-book";
+
+            const passenger = document.createElement("input");
+            passenger.name = "passenger_name";
+            passenger.placeholder = "Passenger name";
+            passenger.required = true;
+            bookingForm.appendChild(passenger);
+
+            const fields = makeElement("div", "book-fields");
+
+            const age = document.createElement("input");
+            age.type = "number";
+            age.name = "age";
+            age.min = "1";
+            age.max = "120";
+            age.placeholder = "Age";
+            age.required = true;
+
+            const seats = document.createElement("input");
+            seats.type = "number";
+            seats.name = "seats";
+            seats.min = "1";
+            seats.max = "6";
+            seats.value = "1";
+            seats.required = true;
+
+            fields.append(age, seats);
+            bookingForm.appendChild(fields);
+
+            const hiddenSource = document.createElement("input");
+            hiddenSource.type = "hidden";
+            hiddenSource.name = "source_code";
+            hiddenSource.value = sourceCode.value;
+
+            const hiddenDestination = document.createElement("input");
+            hiddenDestination.type = "hidden";
+            hiddenDestination.name = "destination_code";
+            hiddenDestination.value = destinationCode.value;
+
+            const hiddenDate = document.createElement("input");
+            hiddenDate.type = "hidden";
+            hiddenDate.name = "journey_date";
+            hiddenDate.value = journeyDate;
+
+            bookingForm.append(hiddenSource, hiddenDestination, hiddenDate);
+
+            const bookButton = makeElement("button", "button primary small", "Book now");
+            bookButton.type = "submit";
+            bookingForm.appendChild(bookButton);
+            bookArea.appendChild(bookingForm);
+        } else {
+            const login = makeElement("a", "button primary small", "Log in to book");
+            login.href = loginUrl;
+            bookArea.appendChild(login);
+        }
+
+        card.appendChild(bookArea);
+        return card;
+    }
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const from = sourceCode.value.trim();
+        const to = destinationCode.value.trim();
+        const journeyDate = dateInput.value;
+
+        if (!from || !to) {
+            message.textContent = "Please select both stations from the dropdown suggestions.";
+            return;
+        }
+
+        if (from.toLowerCase() === to.toLowerCase()) {
+            message.textContent = "Source and destination stations must be different.";
+            return;
+        }
+
+        if (!journeyDate || journeyDate < localToday) {
+            message.textContent = "Please select a valid journey date.";
+            return;
+        }
+
+        closeSuggestions(sourceSuggestions);
+        closeSuggestions(destinationSuggestions);
+
+        document.getElementById("resultsKicker").textContent = "SEARCH RESULTS";
+        document.getElementById("resultsHeading").textContent = "Available trains";
+        results.innerHTML = "";
+        count.textContent = "Searching...";
+        message.textContent = "Searching trains...";
+        searchButton.disabled = true;
+
+        try {
+            const url = `/api/trains?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${encodeURIComponent(journeyDate)}`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || data.message || "Unable to search trains.");
+            }
+
+            const trains = Array.isArray(data.trains) ? data.trains : [];
+            count.textContent = `${trains.length} train(s)`;
+
+            if (trains.length === 0) {
+                showEmptyState("No trains found", "Try another source and destination.");
+                message.textContent = "No trains found for this route and date.";
+                return;
+            }
+
+            message.textContent = `${data.from || from} → ${data.to || to} · ${data.date || journeyDate}`;
+
+            trains.forEach(train => {
+                results.appendChild(renderTrain(
+                    train,
+                    data.from || sourceInput.value,
+                    data.to || destinationInput.value,
+                    journeyDate
+                ));
+            });
+        } catch (error) {
+            showEmptyState("Unable to load trains", error.message);
+            message.textContent = error.message;
+        } finally {
+            searchButton.disabled = false;
+        }
+    });
+
+    showEmptyState("Search for your journey", "Enter your source and destination to explore available trains.");
+})();
+</script>
+
+
+<script>
+// RAILEASE_TATKAL_MODULE_V2
+(() => {
+    const dateInput = document.getElementById("tatkalJourneyDate");
+    const classInput = document.getElementById("tatkalClass");
+    const clock = document.getElementById("tatkalCountdown");
+    const label = document.getElementById("tatkalCountdownLabel");
+    const status = document.getElementById("tatkalStatus");
+    const useDateButton = document.getElementById("tatkalUseDate");
+    const resetButton = document.getElementById("tatkalReset");
+
+    if (!dateInput || !classInput || !clock || !label || !status) {
+        console.warn("RailEase Tatkal: Required elements missing.");
+        return;
+    }
+
+    let timer = null;
+
+    function indiaNow() {
+        return new Date(Date.now() + 330 * 60000);
+    }
+
+    function dateString(date) {
+        return [
+            date.getUTCFullYear(),
+            String(date.getUTCMonth() + 1).padStart(2, "0"),
+            String(date.getUTCDate()).padStart(2, "0")
+        ].join("-");
+    }
+
+    function tomorrowString() {
+        const date = indiaNow();
+        date.setUTCDate(date.getUTCDate() + 1);
+        return dateString(date);
+    }
+
+    function getTarget() {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) {
+            return null;
+        }
+
+        const [year, month, day] = dateInput.value.split("-").map(Number);
+        const selected = new Date(Date.UTC(year, month - 1, day));
+
+        if (
+            selected.getUTCFullYear() !== year ||
+            selected.getUTCMonth() !== month - 1 ||
+            selected.getUTCDate() !== day
+        ) {
+            return null;
+        }
+
+        const journeyMidnight =
+            Date.UTC(year, month - 1, day) - 330 * 60000;
+
+        const openingHour = classInput.value === "ac" ? 10 : 11;
+
+        const openingTime =
+            Date.UTC(year, month - 1, day - 1, openingHour) -
+            330 * 60000;
+
+        return { openingTime, journeyMidnight, openingHour };
+    }
+
+    function updateCountdown() {
+        const target = getTarget();
+
+        if (!target) {
+            clock.textContent = "--:--:--";
+            label.textContent = "SELECT JOURNEY DATE";
+            status.textContent = "Please select a valid journey date.";
+            return;
+        }
+
+        const now = Date.now();
+        const openingDate = new Date(target.openingTime + 330 * 60000);
+
+        const dateLabel = openingDate.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC"
+        });
+
+        if (now >= target.journeyMidnight) {
+            label.textContent = "JOURNEY DATE REACHED";
+            clock.textContent = "00:00:00";
+            status.textContent =
+                "The selected journey date has started. Choose another date.";
+            return;
+        }
+
+        if (now >= target.openingTime) {
+            label.textContent = "SCHEDULED OPENING TIME PASSED";
+            clock.textContent = "OPEN";
+            status.textContent =
+                "Scheduled opening was " + dateLabel + " at " +
+                String(target.openingHour).padStart(2, "0") +
+                ":00 IST. Actual availability is not confirmed.";
+            return;
+        }
+
+        const remaining = target.openingTime - now;
+        const hours = Math.floor(remaining / 3600000);
+        const minutes = Math.floor((remaining % 3600000) / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+
+        clock.textContent =
+            String(hours).padStart(2, "0") + ":" +
+            String(minutes).padStart(2, "0") + ":" +
+            String(seconds).padStart(2, "0");
+
+        label.textContent = "TATKAL BOOKING OPENS IN";
+        status.textContent =
+            "Scheduled opening: " + dateLabel + " at " +
+            String(target.openingHour).padStart(2, "0") + ":00 IST.";
+    }
+
+    function startTimer() {
+        if (timer !== null) clearInterval(timer);
+        updateCountdown();
+        timer = setInterval(updateCountdown, 1000);
+    }
+
+    dateInput.min = tomorrowString();
+
+    if (!dateInput.value || dateInput.value < dateInput.min) {
+        dateInput.value = dateInput.min;
+    }
+
+    classInput.addEventListener("change", startTimer);
+    dateInput.addEventListener("change", startTimer);
+
+    if (useDateButton) {
+        useDateButton.addEventListener("click", () => {
+            const searchDate = document.getElementById("journeyDate");
+
+            if (!dateInput.value) {
+                status.textContent = "Please select your journey date first.";
+                return;
+            }
+
+            if (!searchDate) {
+                status.textContent = "Train search date field was not found.";
+                return;
+            }
+
+            searchDate.value = dateInput.value;
+            searchDate.dispatchEvent(
+                new Event("change", { bubbles: true })
+            );
+
+            document.getElementById("trainSearchForm")
+                ?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center"
+                });
+
+            status.textContent =
+                "Journey date copied to train search successfully.";
+        });
+    }
+
+    if (resetButton) {
+        resetButton.addEventListener("click", () => {
+            dateInput.min = tomorrowString();
+            dateInput.value = dateInput.min;
+            classInput.value = "ac";
+            startTimer();
+        });
+    }
+
+    startTimer();
+
+    window.addEventListener("pagehide", () => {
+        if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
+    });
+
+    console.log("RailEase Tatkal Planner V2 initialized.");
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}My bookings — RailEase{% endblock %}
+{% block content %}
+<section class="dashboard-head">
+  <div><div class="section-kicker">YOUR TRAVEL SPACE</div><h1>My bookings</h1>
+  <p class="muted">Hello {{ session.get('user_name') }}, here are your reservations.</p></div>
+  <a href="{{ url_for('index') }}" class="button primary">Book another train</a>
+</section>
+{% if bookings %}
+<div class="booking-list">
+  {% for booking in bookings %}
+  <article class="booking-card">
+    <div class="booking-top"><span class="pnr">PNR · {{ booking.pnr }}</span>
+      <span class="status {{ 'cancelled' if booking.status == 'CANCELLED' else 'confirmed' }}">{{ booking.status }}</span></div>
+    <h3>{{ booking.train_name }}</h3>
+    <div class="route"><strong>{{ booking.source }}</strong><span class="route-line">────────</span><strong>{{ booking.destination }}</strong></div>
+    <div class="booking-details">
+      <div><span>Passenger</span><strong>{{ booking.passenger_name }} · {{ booking.passenger_age }} yrs</strong></div>
+      <div><span>Seats</span><strong>{{ booking.seats }}</strong></div>
+      <div><span>Total fare</span><strong>₹{{ "%.2f"|format(booking.total_fare) }}</strong></div>
+      <div><span>Booked on</span><strong>{{ booking.created_at }}</strong></div>
+    </div>
+    {% if booking.status == 'CONFIRMED' %}
+    <form method="post" action="{{ url_for('cancel', pnr=booking.pnr) }}" onsubmit="return confirm('Cancel this ticket?')">
+      <button class="button danger small" type="submit">Cancel ticket</button>
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><div>🎟️</div><h3>No bookings yet</h3><p>Your confirmed tickets will appear here after booking.</p><a class="button primary" href="{{ url_for('index') }}">Find a train</a></div>
+{% endif %}
+{% endblock %}

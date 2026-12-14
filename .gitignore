@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and backups
+railway.db
+railway_backup_*.db
+*.sqlite
+*.sqlite3
+
+# Project backups
+PNR_Backup/
+RailEase_*_Backup_*/
+
+# Old homepage versions
+templates/index_before_*.html
+
+# Editor/system files
+.vscode/
+.DS_Store
+
+# Deployment backups
+app_before_deployment_*.py
+
+/*.html
+# All local database files
+*.db
+
+templates/Tatkal_Backup/
